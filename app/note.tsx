@@ -1,21 +1,41 @@
 //экран создания новой заметки
 
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRouter, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../src/i18n";
 import { colors } from "../src/styles/colors";
 import { noteStyles as styles } from "../src/styles/note";
+import { NoteRepository } from "../src/repositories/NoteRepository";
+import{db} from "../src/db/database";
 
 export default function NoteScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState("");
+  const { tripId,noteId } = useLocalSearchParams<{ tripId?: string;noteId?:string }>();
+  
+  useEffect(() => {
+    if (noteId) {
+      // Если есть noteId, значит мы редактируем. 
+      // Нам нужно достать текст этой заметки из БД.
+      // Пока мы не сделали метод getById для заметок, сделаем запрос напрямую:
+      const note = db.getFirstSync<any>(
+        `SELECT text FROM notes WHERE id = ?`, [noteId]
+      );
+      if (note) setText(note.text);
+    }
+  }, [noteId]);
 
   const handleSave = () => {
-    console.log("Сохранение заметки:", text);
+    if (text.trim() === "" || !tripId) return; // Не сохраняем пустую заметку
+    if (noteId) {
+        NoteRepository.update(noteId,text );}
+        else{
+    NoteRepository.create({tripId, text});
+        }
     router.back(); // Возвращаемся на экран поездки
   };
 

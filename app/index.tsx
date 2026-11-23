@@ -4,8 +4,8 @@
  * шапку и нижнюю панель навигации.
  */
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRouter, useFocusEffect } from "expo-router";
+import { useState,useCallback } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BurgerMenu } from "../src/components/BurgerMenu";
@@ -14,58 +14,24 @@ import { t } from "../src/i18n";
 import { colors } from "../src/styles/colors";
 import { homeStyles as styles } from "../src/styles/home";
 import { Trip } from "../src/types";
+import { TripRepository } from "../src/repositories/TripRepository";
 
-const MOCK_TRIPS: Trip[] = [
-  {
-    id: "1",
-    title: "Карелия, июнь 2026",
-    startDate: "2026-06-10",
-    endDate: "2026-06-15",
-    status: "planned",
-  },
-  {
-    id: "2",
-    title: "Магадан, выходные",
-    startDate: "2026-11-01",
-    endDate: "2026-11-03",
-    status: "active",
-  },
-  {
-    id: "3",
-    title: "Байкал 2025",
-    startDate: "2025-08-01",
-    endDate: "2025-08-12",
-    status: "completed",
-  },
-  {
-    id: "4",
-    title: "СПб, май 2026",
-    startDate: "2026-05-01",
-    endDate: "2026-05-05",
-    status: "planned",
-  },
-  {
-    id: "5",
-    title: "Алтай 2024",
-    startDate: "2024-07-10",
-    endDate: "2024-07-20",
-    status: "completed",
-  },
-  {
-    id: "6",
-    title: "Bylbz 2024",
-    startDate: "2024-08-11",
-    endDate: "2024-08-20",
-    status: "completed",
-  },
-];
+
 
 export default function HomeScreen() {
-  const [trips] = useState<Trip[]>(MOCK_TRIPS);
+  const [trips, setTrips] = useState<Trip[]>([]); 
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [menuTripId, setMenuTripId] = useState<string | null>(null);
   const [isBurgerOpen, setIsBurgerOpen] = useState(false);
+
+    useFocusEffect(
+    useCallback(() => {
+      const loadedTrips = TripRepository.getAll();
+      console.log("Загружено поездок из БД:", loadedTrips.length);
+      setTrips(loadedTrips);
+    }, [])
+  );
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>

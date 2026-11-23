@@ -68,6 +68,9 @@ export const ru = {
     save: "Сохранить",
     addLocation: "Добавить локацию",
     locationPlaceholder: "Введите локацию",
+    menuEdit: "Редактировать",
+    menuDelete: "Удалить",
+    menuCancel: "Отмена",
   },
   tripForm: {
     titleNew: "Новая поездка",
@@ -81,6 +84,8 @@ export const ru = {
     descriptionPlaceholder: "Пара слов о поездке...",
     save: "Сохранить",
     cancel: "Отмена",
+    addcover: "Добавить обложку",
+    selectDate: "Выбрать дату",
   },
   gallery: {
     title: "Галерея",

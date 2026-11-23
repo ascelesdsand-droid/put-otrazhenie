@@ -1,0 +1,72 @@
+/**
+ фото
+ * Сохраняет пути к файлам и метаданные в SQLite.
+ */
+import * as Crypto from "expo-crypto";
+import { db } from "../db/database";
+import { FeedItem } from "../types";
+
+export const PhotoRepository = {
+  // Сохранить информацию о фото
+  create: (photo: { tripId: string; filePath: string; caption?: string; location?: string }) => {
+    const id = Crypto.randomUUID();
+    const now = new Date().toISOString();
+    
+    // TODO: Заменить на реальный user_id, когда будет авторизация
+    const userId = "test-user-id";
+
+    db.runSync(
+      `INSERT INTO photos (id, user_id, trip_id, file_path, caption, location_name, created_at, updated_at) 
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id, 
+        userId, 
+        photo.tripId, 
+        photo.filePath, 
+        photo.caption || null, 
+        photo.location || null, 
+        now, 
+        now
+      ]
+    );
+    return id;
+  },
+
+  // Получить все фото для конкретной поездки
+  getByTripId: (tripId: string): FeedItem[] => {
+    const rows = db.getAllSync<any>(
+      `SELECT id, file_path, caption, location_name, created_at 
+       FROM photos 
+       WHERE trip_id = ? AND deleted_at IS NULL 
+       ORDER BY created_at DESC`,
+      [tripId]
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      type: "photo",
+      uri: row.file_path, // <-- Добавили путь к файлу
+      caption: row.caption || undefined,
+      location: row.location_name || undefined,
+      date: row.created_at.split("T")[0],
+    }));
+   
+  },
+
+  getAll: (): FeedItem[] => {
+    const rows = db.getAllSync<any>(
+      `SELECT id, file_path, caption, location_name, created_at 
+       FROM photos 
+       WHERE deleted_at IS NULL 
+       ORDER BY created_at DESC`
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      type: "photo",
+      uri: row.file_path,
+      caption: row.caption || undefined,
+      location: row.location_name || undefined,
+      date: row.created_at.split("T")[0],
+    }));
+  },
+
+};

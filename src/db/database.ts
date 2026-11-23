@@ -87,6 +87,9 @@ export function initDatabase() {
       FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE,
       FOREIGN KEY (photo_id) REFERENCES photos(id) ON DELETE CASCADE
     );
+    --тестовый пользователь MOCK
+    INSERT OR IGNORE INTO users (id, email, password_hash, created_at, updated_at)
+    VALUES ('test-user-id', 'test@test.ru', 'dummy_hash', datetime('now'), datetime('now'));
   `);
   console.log("База данных инициализирована");
 }

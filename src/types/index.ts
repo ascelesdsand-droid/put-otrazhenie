@@ -8,21 +8,22 @@ export type Trip = {
   endDate: string;
   status: TripStatus;
   coverUri?: string;
+  feed?: FeedItem[];
+  description?: string;
 };
-export type FeedItem = 
-| {
-  id: string;
-  type:"photo",
-  uri?:string;
-  caption?:string;
-  date:string;
-  location?:string;
-
-}
-| {
-  id: string;
-  type:"note",
-  text:string;
-  date:string;
-  location?:string;
-}
+export type FeedItem =
+  | {
+      id: string;
+      type: "photo";
+      uri?: string;
+      caption?: string;
+      date: string;
+      location?: string;
+    }
+  | {
+      id: string;
+      type: "note";
+      text: string;
+      date: string;
+      location?: string;
+    };

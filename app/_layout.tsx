@@ -1,6 +1,8 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { initDatabase } from "../src/db/database";
 
 /**
  * Корневой layout Expo Router.
@@ -9,6 +11,11 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
  */
 
 export default function RootLayout() {
+  useEffect(() => {
+    // Инициализация базы данных при старте приложения
+    initDatabase();
+  }, []);
+
   return (
     <SafeAreaProvider>
       <Stack screenOptions={{ headerShown: false }} />

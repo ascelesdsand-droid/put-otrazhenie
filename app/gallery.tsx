@@ -1,29 +1,28 @@
 //Экран общей галереи всех фото приложения.
 
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import { Alert, FlatList, Image, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../src/i18n";
+import { PhotoRepository } from "../src/repositories/PhotoRepository";
 import { colors } from "../src/styles/colors";
 import { galleryStyles as styles } from "../src/styles/gallery";
-
-// Пока  заглушки
-const MOCK_PHOTOS = [
-  "https://picsum.photos/id/1015/400/400",
-  "https://picsum.photos/id/1016/400/400",
-  "https://picsum.photos/id/1018/400/400",
-  "https://picsum.photos/id/1019/400/400",
-  "https://picsum.photos/id/1021/400/400",
-  "https://picsum.photos/id/1022/400/400",
-  "https://picsum.photos/id/1024/400/400",
-  "https://picsum.photos/id/1025/400/400",
-  "https://picsum.photos/id/1026/400/400",
-];
+import { FeedItem } from "../src/types";
 
 export default function GalleryScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [photos, setPhotos] = useState<FeedItem[]>([]);
+
+  // Загружаем фото из БД каждый раз, когда открываем экран
+  useFocusEffect(
+    useCallback(() => {
+      const loadedPhotos = PhotoRepository.getAll();
+      setPhotos(loadedPhotos);
+    }, []),
+  );
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -36,41 +35,42 @@ export default function GalleryScreen() {
       </View>
 
       {/* Сетка фото */}
-      {MOCK_PHOTOS.length === 0 ? (
+      {photos.length === 0 ? (
         <View style={styles.emptyContainer}>
           <Text style={styles.emptyText}>{t("gallery.empty")}</Text>
         </View>
       ) : (
         <FlatList
-          data={MOCK_PHOTOS}
-          keyExtractor={(item, index) => index.toString()}
-          numColumns={3} // 3 колонки
+          data={photos as Extract<FeedItem, { type: "photo" }>[]}
+          keyExtractor={(item) => item.id}
+          numColumns={3}
           contentContainerStyle={styles.grid}
           renderItem={({ item }) => (
             <Pressable
               style={styles.imageWrapper}
-              // Короткое нажатие — открываем просмотр
               onPress={() =>
                 router.push({
                   pathname: "/photo-viewer",
-                  params: { uri: item },
+                  params: { uri: item.uri },
                 })
               }
-              // Долгое нажатие — системное "Поделиться"
               onLongPress={async () => {
                 try {
-                  // В реальном приложении тут будет путь к локальному файлу.
-                  // Для теста (картинки из интернета) системное меню может не сработать,
-                  // так как Sharing работает с локальными файлами на телефоне.
-                  // Но мы пропишем логику:
-                  console.log("Поделиться фото:", item);
-                  // await Sharing.shareAsync(item); // Раскомментируем, когда будут локальные фото
+                  // TODO: Здесь будет вызов expo-sharing, когда мы его подключим.
+                  // Пока просто выводим в консоль путь к реальному файлу.
+                  console.log("Поделиться реальным фото:", item.uri);
+                  Alert.alert(
+                    "Поделиться",
+                    "Функция появится в следующем обновлении",
+                  );
                 } catch (error) {
                   Alert.alert("Ошибка", "Не удалось поделиться фото");
                 }
               }}
             >
-              <Image source={{ uri: item }} style={styles.image} />
+              {item.uri && (
+                <Image source={{ uri: item.uri }} style={styles.image} />
+              )}
             </Pressable>
           )}
         />

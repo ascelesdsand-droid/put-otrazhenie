@@ -3,13 +3,15 @@
 import { Ionicons } from "@expo/vector-icons";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, View , StyleSheet, TextInput} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../src/i18n";
 import { cameraStyles as styles } from "../src/styles/camera";
 import { colors } from "../src/styles/colors";
+import * as FileSystem from "expo-file-system/legacy";
+import { PhotoRepository } from "../src/repositories/PhotoRepository";
 
 export default function CameraScreen() {
   const router = useRouter();
@@ -17,6 +19,9 @@ export default function CameraScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
   const [facing, setFacing] = useState<"back" | "front">("back");
+  const {tripId} = useLocalSearchParams<{tripId?: string}>();
+  const[caption,setCaption] = useState("");
+  const[isCaptionOpen,setIsCaptionOpen] = useState(false);
 
   // Если разрешение еще не получено
   if (!permission) {
@@ -39,11 +44,33 @@ export default function CameraScreen() {
 
   // Функция съемки
   const takePicture = async () => {
-    if (cameraRef.current) {
-      const photo = await cameraRef.current.takePictureAsync();
-      console.log("Фото сделано:", photo?.uri);
-      // Пока просто возвращаемся назад с логом
-      router.back(); 
+    if (cameraRef.current && tripId) {
+      try {
+        const photo = await cameraRef.current.takePictureAsync();
+        console.log("Фото сделано:", photo?.uri);
+        
+        if (photo?.uri) {
+          // 1. Копируем файл в постоянную папку
+          const fileName = `photo_${Date.now()}.jpg`;
+          const newPath = FileSystem.documentDirectory + fileName;
+          console.log("Копирую в:", newPath);
+          
+          await FileSystem.copyAsync({ from: photo.uri, to: newPath });
+          console.log("Файл скопирован!");
+
+          // 2. Сохраняем в БД
+          console.log("Сохраняю в БД с tripId:", tripId);
+          PhotoRepository.create({
+            tripId: tripId,
+            filePath: newPath,
+          });
+          console.log("Сохранено в БД!");
+
+          router.back(); 
+        }
+      } catch (error) {
+        console.error("ОШИБКА ПРИ СОХРАНЕНИИ ФОТО:", error);
+      }
     }
   };
 
@@ -62,13 +89,18 @@ export default function CameraScreen() {
 
   return (
     <View style={styles.container}>
-      <CameraView style={styles.camera} facing={facing} ref={cameraRef}>
-        {/* Строка статуса геолокации (без фона) */}
+      {/* Камера на весь экран */}
+      <CameraView style={styles.camera} facing={facing} ref={cameraRef} />
+      
+      {/* Весь интерфейс поверх камеры (абсолютное позиционирование) */}
+      <View style={StyleSheet.absoluteFill}>
+
+        {/*строка геолокации */}
         <View style={styles.geoStatusContainer}>
-          <Text style={styles.geoStatusText}>{t("camera.geoOn")}</Text>
+            <Text style={styles.geoStatusText}>{t("camera.geoOn")}</Text>
         </View>
 
-        {/* Верхняя панель */}
+        {/* верхняя панель */}
         <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
           <Pressable style={styles.closeButton} onPress={() => router.back()}>
             <Ionicons name="close" size={28} color="#FFF" />
@@ -77,28 +109,37 @@ export default function CameraScreen() {
             <Ionicons name="camera-reverse" size={28} color="#FFF" />
           </Pressable>
         </View>
-
-        {/* Кнопка "+ Подпись" (смещена вправо) */}
-        <Pressable style={styles.captionButton} onPress={() => console.log("add caption")}>
-          <Text style={styles.captionText}>{t("camera.addCaption")}</Text>
-        </Pressable>
+{/* 3. Кнопка "+ Подпись" или поле ввода */}
+        {isCaptionOpen ? (
+          <View style={{ position: 'absolute', bottom: 140, left: 20, right: 20, backgroundColor: 'rgba(0,0,0,0.7)', borderRadius: 10, padding: 10 }}>
+            <TextInput
+              style={{ color: '#FFF', fontSize: 16 }}
+              placeholder="Введите подпись..."
+              placeholderTextColor="#999"
+              value={caption}
+              onChangeText={setCaption}
+              autoFocus
+              onBlur={() => setIsCaptionOpen(false)}
+            />
+          </View>
+        ) : (
+          <Pressable style={styles.captionButton} onPress={() => setIsCaptionOpen(true)}>
+            <Text style={styles.captionText}>{t("camera.addCaption")}</Text>
+          </Pressable>
+        )}
 
         {/* Нижняя панель */}
-        <View style={[styles.controls, { paddingBottom: insets.bottom + 20 }]}>
-          {/* Кнопка галереи */}
+        <View style={[styles.controls, { paddingBottom: insets.bottom + 20, position: 'absolute', bottom: 0, left: 0, right: 0 }]}>
           <Pressable style={styles.galleryButton} onPress={pickImage}>
             <Ionicons name="images" size={32} color="#FFF" />
           </Pressable>
 
-          {/* Кнопка съемки */}
           <Pressable style={styles.captureButton} onPress={takePicture}>
             <View style={styles.captureInner} />
           </Pressable>
 
-          {/* Пустое место для симметрии */}
           <View style={{ width: 56 }} />
         </View>
-      </CameraView>
+      </View>
     </View>
-  );
-}
+  );}

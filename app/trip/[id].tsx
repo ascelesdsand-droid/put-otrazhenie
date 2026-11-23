@@ -2,34 +2,19 @@
  * trip/[id].tsx - квадратные скобки это переменная
  * Экран одной поездки: шапка, вкладки, лента, нижние действия.
  */
-import { useState } from "react";
-import { FlatList, Pressable, Text, View } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import { FlatList, Image, Pressable, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../src/i18n";
+import { NoteRepository } from "../../src/repositories/NoteRepository";
+import { PhotoRepository } from "../../src/repositories/PhotoRepository";
 import { colors } from "../../src/styles/colors";
 import { tripStyles as styles } from "../../src/styles/trip";
 import { FeedItem } from "../../src/types";
 
 type TabKey = "days" | "locations" | "all";
-
-const MOCK_FEED: FeedItem[] = [
-  {
-    id: "n1",
-    type: "note",
-    text: "Сегодня прошли 15 км по лесу. Вид потрясающий!",
-    date: "2026-06-11",
-    location: "Карелия",
-  },
-  {
-    id: "p1",
-    type: "photo",
-    date: "2026-06-11",
-    location: "Ладожское озеро",
-    caption: "Вечер у воды",
-  },
-];
 
 export default function TripScreen() {
   const router = useRouter();
@@ -39,7 +24,22 @@ export default function TripScreen() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const title = id === "1" ? "Карелия, июнь 2026" : "Поездка";
+  const [dbNotes, setDbNotes] = useState<FeedItem[]>([]); //состояние для заметок из бдд
+  const [dbPhotos, setDbPhotos] = useState<FeedItem[]>([]);
+  const [selectedNote, setSelectedNote] = useState<FeedItem | null>(null);
+  const [selectedPhoto, setSelectedPhoto] = useState<FeedItem | null>(null);
 
+  useFocusEffect(
+    useCallback(() => {
+      if (id) {
+        setDbNotes(NoteRepository.getByTripId(id));
+        setDbPhotos(PhotoRepository.getByTripId(id));
+      }
+    }, [id]),
+  );
+
+  const allFeedItems = [...dbNotes, ...dbPhotos];
+  console.log("Заметок из БД:", dbNotes.length, "Фото из БД:", dbPhotos.length);
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       {/* Шапка */}
@@ -85,7 +85,7 @@ export default function TripScreen() {
 
       {/* Лента */}
       <FlatList
-        data={MOCK_FEED}
+        data={allFeedItems}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         ListEmptyComponent={
@@ -96,38 +96,61 @@ export default function TripScreen() {
         renderItem={({ item }) => {
           if (item.type === "note") {
             return (
-              <View style={styles.noteCard}>
-                <Text style={styles.noteText}>{item.text}</Text>
-                <Text style={styles.meta}>
-                  {item.date}
-                  {item.location ? ` · ${item.location}` : ""}
-                </Text>
-              </View>
+              <Pressable
+                onLongPress={() => setSelectedNote(item)}
+                delayLongPress={500}
+              >
+                <View style={styles.noteCard}>
+                  <Text style={styles.noteText}>{item.text}</Text>
+                  <Text style={styles.meta}>
+                    {item.date}
+                    {item.location ? ` · ${item.location}` : ""}
+                  </Text>
+                </View>
+              </Pressable>
             );
           }
 
           return (
+            <Pressable
+            onLongPress={() => setSelectedPhoto(item)}
+            delayLongPress={500}
+            >
+
             <View style={styles.photoCard}>
-              <View style={styles.photoPlaceholder}>
-                <Text style={styles.meta}>{t("home.noPhoto")}</Text>
-              </View>
+              {item.uri ? (
+                <Image source={{ uri: item.uri }} style={styles.photo} />
+              ) : (
+                <View style={styles.photoPlaceholder}>
+                  <Text style={styles.meta}>{t("home.noPhoto")}</Text>
+                </View>
+              )}
               <Text style={[styles.meta, { padding: 10 }]}>
                 {item.date}
                 {item.location ? ` · ${item.location}` : ""}
               </Text>
             </View>
+            </Pressable>
           );
         }}
       />
 
       {/* Низ */}
-      <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-        <Pressable style={styles.tabItem} onPress={() => console.log("photo")}>
+      <View
+        style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) }]}
+      >
+        <Pressable
+          style={styles.tabItem}
+          onPress={() => router.push(`/camera?tripId=${id}`)}
+        >
           <Ionicons name="camera-outline" size={22} color={colors.muted} />
           <Text style={styles.tabIconText}>{t("trip.takePhoto")}</Text>
         </Pressable>
 
-        <Pressable style={styles.tabItem} onPress={() => router.push(`/note`)}>
+        <Pressable
+          style={styles.tabItem}
+          onPress={() => router.push(`/note?tripId=${id}`)}
+        >
           <Ionicons name="create-outline" size={22} color={colors.muted} />
           <Text style={styles.tabIconText}>{t("trip.addNote")}</Text>
         </Pressable>
@@ -137,7 +160,7 @@ export default function TripScreen() {
           <Text style={styles.tabIconText}>{t("trip.share")}</Text>
         </Pressable>
       </View>
-          {isMenuOpen && (
+      {isMenuOpen && (
         <Pressable
           style={styles.menuOverlay}
           onPress={() => setIsMenuOpen(false)}
@@ -180,6 +203,88 @@ export default function TripScreen() {
               onPress={() => setIsMenuOpen(false)}
             >
               <Text style={styles.menuItemText}>{t("trip.menuCancel")}</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      )}
+
+      {/* Меню действий с заметкой (Bottom Sheet) */}
+      {selectedNote && (
+        <Pressable
+          style={styles.menuOverlay}
+          onPress={() => setSelectedNote(null)}
+        >
+          <Pressable style={styles.menuSheet} onPress={() => {}}>
+            <Pressable
+              style={styles.menuItem}
+              onPress={() => {
+                setSelectedNote(null);
+                router.push(`/note?tripId=${id}&noteId=${selectedNote.id}`);
+              }}
+            >
+              <Text style={styles.menuItemText}>{t("note.menuEdit")}</Text>
+            </Pressable>
+
+            <Pressable
+              style={styles.menuItem}
+              onPress={() => {
+                NoteRepository.softDelete(selectedNote.id);
+                setSelectedNote(null);
+                // Обновляем ленту после удаления
+                if (id) setDbNotes(NoteRepository.getByTripId(id));
+              }}
+            >
+              <Text style={[styles.menuItemText, styles.menuDanger]}>
+                {t("note.menuDelete")}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={[styles.menuItem, styles.menuCancel]}
+              onPress={() => setSelectedNote(null)}
+            >
+              <Text style={styles.menuItemText}>{t("note.menuCancel")}</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      )}
+
+            {/* Меню действий с фото (Bottom Sheet) */}
+      {selectedPhoto && (
+        <Pressable
+          style={styles.menuOverlay}
+          onPress={() => setSelectedPhoto(null)}
+        >
+          <Pressable style={styles.menuSheet} onPress={() => {}}>
+            <Pressable
+              style={styles.menuItem}
+              onPress={() => {
+                // TODO: Переход на экран просмотра или удаления фото
+                console.log("Действие с фото:", selectedPhoto.id);
+                setSelectedPhoto(null);
+              }}
+            >
+              <Text style={styles.menuItemText}>Действие с фото</Text>
+            </Pressable>
+
+            <Pressable
+              style={styles.menuItem}
+              onPress={() => {
+                // TODO: Здесь будет удаление фото из БД (PhotoRepository.softDelete)
+                console.log("Удалить фото:", selectedPhoto.id);
+                setSelectedPhoto(null);
+              }}
+            >
+              <Text style={[styles.menuItemText, styles.menuDanger]}>
+                Удалить фото
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={[styles.menuItem, styles.menuCancel]}
+              onPress={() => setSelectedPhoto(null)}
+            >
+              <Text style={styles.menuItemText}>{t("note.menuCancel")}</Text>
             </Pressable>
           </Pressable>
         </Pressable>

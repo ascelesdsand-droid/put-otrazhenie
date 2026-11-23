@@ -3,7 +3,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker"; //для дат выбор
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
     Platform,
     Pressable,
@@ -14,6 +14,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../src/i18n";
+import { TripRepository } from "../src/repositories/TripRepository";
 import { colors } from "../src/styles/colors";
 import { tripFormStyles as styles } from "../src/styles/tripForm";
 
@@ -22,24 +23,49 @@ export default function TripFormScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id?: string }>();
 
-  // Если есть id — значит мы редактируем существующую поездку
+  // Если есть id — значит  существующую поездку
   const isEditMode = !!id;
 
   // Состояния для полей
-  const [title, setTitle] = useState(isEditMode ? "Карелия, июнь 2026" : ""); // Пока захардкодили для теста
-  const [startDate, setStartDate] = useState(isEditMode ? "2026-06-10" : "");
-  const [endDate, setEndDate] = useState(isEditMode ? "2026-06-15" : "");
+  const [title, setTitle] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [description, setDescription] = useState("");
 
+  useEffect(() => {
+    if (isEditMode && id) {
+      const existingTrip = TripRepository.getById(id);
+      if (existingTrip) {
+        setTitle(existingTrip.title);
+        setStartDate(existingTrip.startDate);
+        setEndDate(existingTrip.endDate);
+        setDescription(existingTrip.description || "");
+      }
+    }
+  }, [id, isEditMode]);
+
   const handleSave = () => {
-    console.log("Сохранение поездки:", {
-      id,
-      title,
-      startDate,
-      endDate,
-      description,
-    });
-    router.back();
+    console.log("Кнопка Сохранить нажата!");
+
+    if (!title || !startDate || !endDate) {
+      console.log("Заполните обязательные поля");
+      return; // Пока просто не сохраняем, если пусто
+    }
+
+    if (isEditMode && id) {
+      // Если есть ID — обновление
+      TripRepository.update(id, { title, description, startDate, endDate });
+    } else {
+      // Если нет ID — создать новую
+      console.log("Вызываю TripRepository.create", {
+        title,
+        startDate,
+        endDate,
+      });
+      TripRepository.create({ title, description, startDate, endDate });
+    }
+
+    router.back(); //на главный экран
   };
   const [showStartPicker, setShowStartPicker] = useState(false);
   const [showEndPicker, setShowEndPicker] = useState(false);
@@ -108,7 +134,7 @@ export default function TripFormScreen() {
               onPress={() => setShowStartPicker(true)}
             >
               <Text style={{ color: startDate ? colors.text : colors.muted }}>
-                {startDate || "Выбрать"}
+                {startDate || t("tripForm.selectDate")}
               </Text>
             </Pressable>
             {showStartPicker && (
@@ -129,7 +155,7 @@ export default function TripFormScreen() {
               onPress={() => setShowEndPicker(true)}
             >
               <Text style={{ color: endDate ? colors.text : colors.muted }}>
-                {endDate || "Выбрать"}
+                {endDate || t("tripForm.selectDate")}
               </Text>
             </Pressable>
             {showEndPicker && (
