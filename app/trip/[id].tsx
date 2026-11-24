@@ -13,6 +13,7 @@ import { PhotoRepository } from "../../src/repositories/PhotoRepository";
 import { colors } from "../../src/styles/colors";
 import { tripStyles as styles } from "../../src/styles/trip";
 import { FeedItem } from "../../src/types";
+import { formatLocalDate } from "../../src/utils/date";
 
 type TabKey = "days" | "locations" | "all";
 
@@ -28,6 +29,7 @@ export default function TripScreen() {
   const [dbPhotos, setDbPhotos] = useState<FeedItem[]>([]);
   const [selectedNote, setSelectedNote] = useState<FeedItem | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<FeedItem | null>(null);
+  const [expandedNotes, setExpandedNotes] = useState<Set<string>>(new Set());
 
   useFocusEffect(
     useCallback(() => {
@@ -95,15 +97,45 @@ export default function TripScreen() {
         }
         renderItem={({ item }) => {
           if (item.type === "note") {
+            const isExpanded = expandedNotes.has(item.id);
+            const isLong = (item.text?.length || 0) > 120; // порог, можно поменять
+
+            const toggleExpand = () => {
+              if (!isLong) return;
+
+              setExpandedNotes((prev) => {
+                const next = new Set(prev);
+                if (next.has(item.id)) {
+                  next.delete(item.id);
+                } else {
+                  next.add(item.id);
+                }
+                return next;
+              });
+            };
+
             return (
               <Pressable
+                onPress={toggleExpand}
                 onLongPress={() => setSelectedNote(item)}
                 delayLongPress={500}
               >
                 <View style={styles.noteCard}>
-                  <Text style={styles.noteText}>{item.text}</Text>
+                  <Text
+                    style={styles.noteText}
+                    numberOfLines={isExpanded ? undefined : 3}
+                  >
+                    {item.text}
+                  </Text>
+
+                  {isLong && (
+                    <Text style={styles.expandText}>
+                      {isExpanded ? t("note.collapse") : t("note.more")}
+                    </Text>
+                  )}
+
                   <Text style={styles.meta}>
-                    {item.date}
+                    {formatLocalDate(item.date)}
                     {item.location ? ` · ${item.location}` : ""}
                   </Text>
                 </View>
@@ -113,23 +145,22 @@ export default function TripScreen() {
 
           return (
             <Pressable
-            onLongPress={() => setSelectedPhoto(item)}
-            delayLongPress={500}
+              onLongPress={() => setSelectedPhoto(item)}
+              delayLongPress={500}
             >
-
-            <View style={styles.photoCard}>
-              {item.uri ? (
-                <Image source={{ uri: item.uri }} style={styles.photo} />
-              ) : (
-                <View style={styles.photoPlaceholder}>
-                  <Text style={styles.meta}>{t("home.noPhoto")}</Text>
-                </View>
-              )}
-              <Text style={[styles.meta, { padding: 10 }]}>
-                {item.date}
-                {item.location ? ` · ${item.location}` : ""}
-              </Text>
-            </View>
+              <View style={styles.photoCard}>
+                {item.uri ? (
+                  <Image source={{ uri: item.uri }} style={styles.photo} />
+                ) : (
+                  <View style={styles.photoPlaceholder}>
+                    <Text style={styles.meta}>{t("home.noPhoto")}</Text>
+                  </View>
+                )}
+                <Text style={[styles.meta, { padding: 10 }]}>
+                  {item.date}
+                  {item.location ? ` · ${item.location}` : ""}
+                </Text>
+              </View>
             </Pressable>
           );
         }}
@@ -249,7 +280,7 @@ export default function TripScreen() {
         </Pressable>
       )}
 
-            {/* Меню действий с фото (Bottom Sheet) */}
+      {/* Меню действий с фото (Bottom Sheet) */}
       {selectedPhoto && (
         <Pressable
           style={styles.menuOverlay}

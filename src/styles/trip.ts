@@ -159,4 +159,11 @@ export const tripStyles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
+  expandText: {
+    color: colors.accent, // или colors.muted
+    fontSize: 14,
+    fontWeight: "500",
+    marginTop: 6,
+    marginBottom: 2,
+  },
 });

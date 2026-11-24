@@ -1,6 +1,7 @@
 //Экран общей галереи всех фото приложения.
 
 import { Ionicons } from "@expo/vector-icons";
+import * as FileSystem from "expo-file-system/legacy";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, FlatList, Image, Pressable, Text, View } from "react-native";
@@ -19,8 +20,30 @@ export default function GalleryScreen() {
   // Загружаем фото из БД каждый раз, когда открываем экран
   useFocusEffect(
     useCallback(() => {
-      const loadedPhotos = PhotoRepository.getAll();
-      setPhotos(loadedPhotos);
+      const loadPhotos = async () => {
+        const loadedPhotos = PhotoRepository.getAll() as Extract<
+          FeedItem,
+          { type: "photo" }
+        >[];
+        const existingPhotos: FeedItem[] = []; // <-- Указываем тип массива
+
+        for (const photo of loadedPhotos) {
+          if (!photo.uri) continue;
+
+          // Проверяем, существует ли файл по этому пути
+          const info = await FileSystem.getInfoAsync(photo.uri);
+          if (info.exists) {
+            existingPhotos.push(photo);
+          } else {
+            console.log("Файл не найден, пропускаем:", photo.uri);
+            // TODO: В будущем здесь можно удалять запись из БД
+          }
+        }
+
+        setPhotos(existingPhotos as any); // Приводим тип для TS
+      };
+
+      loadPhotos();
     }, []),
   );
 
@@ -51,7 +74,7 @@ export default function GalleryScreen() {
               onPress={() =>
                 router.push({
                   pathname: "/photo-viewer",
-                  params: { uri: item.uri },
+                  params: { id: item.id }, // <-- Передаем ID, а не URI
                 })
               }
               onLongPress={async () => {

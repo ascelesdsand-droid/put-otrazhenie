@@ -71,6 +71,8 @@ export const ru = {
     menuEdit: "Редактировать",
     menuDelete: "Удалить",
     menuCancel: "Отмена",
+    more: "Еще",
+    collapse: "Свернуть",
   },
   tripForm: {
     titleNew: "Новая поездка",

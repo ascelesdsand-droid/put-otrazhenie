@@ -1,29 +1,38 @@
-// полноэкранный режим для просмотра фото ондного
-
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { PhotoRepository } from "../src/repositories/PhotoRepository"; // <-- Импорт
 import { photoViewerStyles as styles } from "../src/styles/photoViewer";
 
 export default function PhotoViewerScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { uri } = useLocalSearchParams<{ uri: string }>();
+  const { id } = useLocalSearchParams<{ id: string }>(); // <-- Получаем ID
+
+  // Находим фото в базе по ID
+  const allPhotos = PhotoRepository.getAll();
+  const photo = PhotoRepository.getById(id);
+  const uri = photo?.uri;
+
+  console.log("ID фото:", id);
+  console.log("Путь из БД:", uri);
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-      {/* Шапка с крестиком */}
+    <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} style={styles.closeBtn}>
           <Ionicons name="close" size={28} color="#FFF" />
         </Pressable>
       </View>
-
-      {/* Само фото */}
       <View style={styles.imageContainer}>
         {uri ? (
-          <Image source={{ uri }} style={styles.image} resizeMode="contain" />
+          <Image
+            source={{ uri: uri }}
+            style={styles.image}
+            resizeMode="contain"
+            onError={(e) => console.log("ОШИБКА IMAGE:", e.nativeEvent.error)}
+          />
         ) : (
           <Text style={{ color: "#FFF" }}>Фото не найдено</Text>
         )}
@@ -31,4 +40,3 @@ export default function PhotoViewerScreen() {
     </View>
   );
 }
-
