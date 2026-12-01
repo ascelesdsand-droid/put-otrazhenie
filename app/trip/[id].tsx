@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../../src/i18n";
 import { NoteRepository } from "../../src/repositories/NoteRepository";
 import { PhotoRepository } from "../../src/repositories/PhotoRepository";
+import { TripRepository } from "../../src/repositories/TripRepository";
 import { colors } from "../../src/styles/colors";
 import { tripStyles as styles } from "../../src/styles/trip";
 import { FeedItem } from "../../src/types";
@@ -23,10 +24,11 @@ export default function TripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [tab, setTab] = useState<TabKey>("all");
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-
-  const title = id === "1" ? "Карелия, июнь 2026" : "Поездка";
+  const [tripTitle, setTripTitle] = useState("");
+  const title = tripTitle;
   const [dbNotes, setDbNotes] = useState<FeedItem[]>([]); //состояние для заметок из бдд
   const [dbPhotos, setDbPhotos] = useState<FeedItem[]>([]);
+
   const [selectedNote, setSelectedNote] = useState<FeedItem | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<FeedItem | null>(null);
   const [expandedNotes, setExpandedNotes] = useState<Set<string>>(new Set());
@@ -36,11 +38,31 @@ export default function TripScreen() {
       if (id) {
         setDbNotes(NoteRepository.getByTripId(id));
         setDbPhotos(PhotoRepository.getByTripId(id));
+
+        const trip = TripRepository.getById(id);
+        if (trip) setTripTitle(trip.title);
       }
     }, [id]),
   );
 
-  const allFeedItems = [...dbNotes, ...dbPhotos];
+  // 1. Объединяем и сортируем (сначала новые)
+  let allFeedItems = [...dbNotes, ...dbPhotos].sort((a, b) => {
+    return new Date(b.date).getTime() - new Date(a.date).getTime();
+  });
+
+  // 2. Применяем фильтрацию/сортировку в зависимости от выбранного таба
+  if (tab === "locations") {
+    // Сортируем по локации (сначала те, у кого локация есть)
+    allFeedItems = [...allFeedItems].sort((a, b) => {
+      const locA = a.location || "ЯЯЯ"; // Чтобы пустые были в конце
+      const locB = b.location || "ЯЯЯ";
+      return locA.localeCompare(locB);
+    });
+  } else if (tab === "days") {
+    // Для "По дням" мы просто оставляем сортировку по дате (она уже есть)
+    // В будущем здесь можно добавить группировку с заголовками
+  }
+
   console.log("Заметок из БД:", dbNotes.length, "Фото из БД:", dbPhotos.length);
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -156,8 +178,19 @@ export default function TripScreen() {
                     <Text style={styles.meta}>{t("home.noPhoto")}</Text>
                   </View>
                 )}
+                {/* ВОТ ЗДЕСЬ ВЫВОДИМ ПОДПИСЬ */}
+                {item.caption && (
+                  <Text
+                    style={[
+                      styles.noteText,
+                      { paddingHorizontal: 10, paddingTop: 8 },
+                    ]}
+                  >
+                    {item.caption}
+                  </Text>
+                )}
                 <Text style={[styles.meta, { padding: 10 }]}>
-                  {item.date}
+                  {formatLocalDate(item.date)}
                   {item.location ? ` · ${item.location}` : ""}
                 </Text>
               </View>
@@ -172,7 +205,8 @@ export default function TripScreen() {
       >
         <Pressable
           style={styles.tabItem}
-          onPress={() => router.push(`/camera?tripId=${id}`)}
+          onPress ={() => router.push(`/auth`)}
+          //onPress={() => router.push(`/camera?tripId=${id}`)}
         >
           <Ionicons name="camera-outline" size={22} color={colors.muted} />
           <Text style={styles.tabIconText}>{t("trip.takePhoto")}</Text>
@@ -200,8 +234,8 @@ export default function TripScreen() {
             <Pressable
               style={styles.menuItem}
               onPress={() => {
-                console.log("edit trip", id);
                 setIsMenuOpen(false);
+                router.push(`/trip-form?id=${id}`);
               }}
             >
               <Text style={styles.menuItemText}>{t("trip.menuEdit")}</Text>
@@ -220,8 +254,9 @@ export default function TripScreen() {
             <Pressable
               style={styles.menuItem}
               onPress={() => {
-                console.log("delete trip", id);
+                TripRepository.softDelete(id);
                 setIsMenuOpen(false);
+                router.back();
               }}
             >
               <Text style={[styles.menuItemText, styles.menuDanger]}>
@@ -301,9 +336,10 @@ export default function TripScreen() {
             <Pressable
               style={styles.menuItem}
               onPress={() => {
-                // TODO: Здесь будет удаление фото из БД (PhotoRepository.softDelete)
-                console.log("Удалить фото:", selectedPhoto.id);
+                PhotoRepository.softDelete(selectedPhoto.id);
                 setSelectedPhoto(null);
+                // Обновляем ленту после удаления
+                if (id) setDbPhotos(PhotoRepository.getByTripId(id));
               }}
             >
               <Text style={[styles.menuItemText, styles.menuDanger]}>

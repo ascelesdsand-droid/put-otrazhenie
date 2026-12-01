@@ -6,7 +6,15 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../src/i18n";
 import { PhotoRepository } from "../src/repositories/PhotoRepository";
@@ -78,9 +86,10 @@ export default function CameraScreen() {
           filePath: newPath,
           caption: caption || undefined,
         });
+        setCaption(""); // Очищаем подпись для следующего фото
+        setIsCaptionOpen(false); // Закрываем поле подписи
 
         console.log("Сохранено в БД!");
-        router.back();
       }
     } catch (error) {
       console.error("ОШИБКА ПРИ СОХРАНЕНИИ ФОТО:", error);
@@ -122,7 +131,10 @@ export default function CameraScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
       {/* Камера на весь экран */}
       <CameraView style={styles.camera} facing={facing} ref={cameraRef} />
 
@@ -146,6 +158,7 @@ export default function CameraScreen() {
           </Pressable>
         </View>
         {/* 3. Кнопка "+ Подпись" или поле ввода */}
+        {/* 3. Кнопка "+ Подпись" или поле ввода */}
         {isCaptionOpen ? (
           <View
             style={{
@@ -156,24 +169,52 @@ export default function CameraScreen() {
               backgroundColor: "rgba(0,0,0,0.7)",
               borderRadius: 10,
               padding: 10,
+              flexDirection: "row",
+              alignItems: "center",
             }}
           >
             <TextInput
-              style={{ color: "#FFF", fontSize: 16 }}
-              placeholder="Введите подпись..."
+              style={{ color: "#FFF", fontSize: 16, flex: 1 }}
+              placeholder={t("camera.captionPlaceholder")}
               placeholderTextColor="#999"
               value={caption}
               onChangeText={setCaption}
               autoFocus
-              onBlur={() => setIsCaptionOpen(false)}
+              // Можно оставить onBlur, но основная кнопка закрытия — ниже
+              onBlur={() => {
+                // если пусто — закрываем
+                if (!caption.trim()) {
+                  setIsCaptionOpen(false);
+                }
+              }}
             />
+
+            {/* Кнопка всегда видна, когда поле открыто */}
+            <Pressable
+              onPress={() => {
+                // если ничего не написали — просто закрываем
+                if (!caption.trim()) {
+                  setCaption("");
+                }
+                setIsCaptionOpen(false);
+              }}
+              style={{ padding: 5, marginLeft: 8 }}
+            >
+              <Ionicons
+                name={caption.trim() ? "checkmark-circle" : "close-circle"}
+                size={28}
+                color={caption.trim() ? colors.accent : "#999"}
+              />
+            </Pressable>
           </View>
         ) : (
           <Pressable
             style={styles.captionButton}
             onPress={() => setIsCaptionOpen(true)}
           >
-            <Text style={styles.captionText}>{t("camera.addCaption")}</Text>
+            <Text style={styles.captionText}>
+              {caption ? t("camera.captionSaved") : t("camera.addCaption")}
+            </Text>
           </Pressable>
         )}
 
@@ -201,6 +242,6 @@ export default function CameraScreen() {
           <View style={{ width: 56 }} />
         </View>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

@@ -2,15 +2,18 @@
 
 import { Ionicons } from "@expo/vector-icons";
 import DateTimePicker from "@react-native-community/datetimepicker"; //для дат выбор
+import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
-    Platform,
-    Pressable,
-    ScrollView,
-    Text,
-    TextInput,
-    View,
+  Alert,
+  Image,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../src/i18n";
@@ -31,6 +34,14 @@ export default function TripFormScreen() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [description, setDescription] = useState("");
+  const [errors, setErrors] = useState<{
+    title?: boolean;
+    startDate?: boolean;
+    endDate?: boolean;
+    dateRange?: boolean;
+  }>({});
+  const [isCoverMenuOpen, setIsCoverMenuOpen] = useState(false);
+  const [coverUri, setCoverUri] = useState<string | null>(null);
 
   useEffect(() => {
     if (isEditMode && id) {
@@ -40,32 +51,70 @@ export default function TripFormScreen() {
         setStartDate(existingTrip.startDate);
         setEndDate(existingTrip.endDate);
         setDescription(existingTrip.description || "");
+        setCoverUri(existingTrip.coverUri || null);
       }
     }
   }, [id, isEditMode]);
+  const pickFromPhone = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [16, 9], // Горизонтальная обложка
+      quality: 0.8,
+    });
+
+    if (!result.canceled && result.assets[0].uri) {
+      setCoverUri(result.assets[0].uri);
+    }
+  };
 
   const handleSave = () => {
-    console.log("Кнопка Сохранить нажата!");
+    // 1. Сбрасываем старые ошибки
+    const newErrors: any = {};
 
-    if (!title || !startDate || !endDate) {
-      console.log("Заполните обязательные поля");
-      return; // Пока просто не сохраняем, если пусто
+    // 2. Проверяем обязательные поля
+    if (!title.trim()) newErrors.title = true;
+    if (!startDate) newErrors.startDate = true;
+    if (!endDate) newErrors.endDate = true;
+
+    // 3. Проверяем логику дат (начало не позже конца)
+    if (startDate && endDate && new Date(startDate) > new Date(endDate)) {
+      newErrors.dateRange = true;
     }
 
+    // 4. Если есть ошибки — показываем их и НЕ сохраняем
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      // Показываем системное сообщение (можно заменить на красивый Alert)
+      if (newErrors.dateRange) {
+        Alert.alert(t("tripForm.errorTitle"), t("tripForm.errorDateRange"));
+      } else {
+        Alert.alert(t("tripForm.errorTitle"), t("tripForm.errorRequired"));
+      }
+      return; // Выходим, чтобы не было ошибки SQL
+    }
+
+    // 5. Если всё ок — сохраняем
+    setErrors({}); // Очищаем ошибки
     if (isEditMode && id) {
-      // Если есть ID — обновление
-      TripRepository.update(id, { title, description, startDate, endDate });
-    } else {
-      // Если нет ID — создать новую
-      console.log("Вызываю TripRepository.create", {
+      TripRepository.update(id, {
         title,
+        description,
         startDate,
         endDate,
+        coverUri: coverUri || undefined,
       });
-      TripRepository.create({ title, description, startDate, endDate });
+    } else {
+      TripRepository.create({
+        title,
+        description,
+        startDate,
+        endDate,
+        coverUri: coverUri || undefined,
+      });
     }
 
-    router.back(); //на главный экран
+    router.back();
   };
   const [showStartPicker, setShowStartPicker] = useState(false);
   const [showEndPicker, setShowEndPicker] = useState(false);
@@ -104,19 +153,30 @@ export default function TripFormScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        {/* Заглушка обложки */}
+        {/* Обложка */}
         <Pressable
           style={styles.coverPlaceholder}
-          onPress={() => console.log("add cover")}
+          onPress={() => setIsCoverMenuOpen(true)}
         >
-          <Ionicons name="image-outline" size={32} color={colors.muted} />
-          <Text style={styles.coverText}>Добавить обложку</Text>
+          {coverUri ? (
+            <Image
+              source={{ uri: coverUri }}
+              style={{ width: "100%", height: "100%", borderRadius: 12 }}
+            />
+          ) : (
+            <>
+              <Ionicons name="image-outline" size={32} color={colors.muted} />
+              <Text style={styles.coverText}>{t("tripForm.addCover")}</Text>
+            </>
+          )}
         </Pressable>
 
         {/* Название */}
-        <Text style={styles.label}>{t("tripForm.titleLabel")}</Text>
         <TextInput
-          style={styles.input}
+          style={[
+            styles.input,
+            errors.title && { borderColor: "red", borderWidth: 2 },
+          ]}
           placeholder={t("tripForm.titlePlaceholder")}
           placeholderTextColor={colors.muted}
           value={title}
@@ -130,7 +190,10 @@ export default function TripFormScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.dateLabel}>{t("tripForm.startDate")}</Text>
             <Pressable
-              style={styles.dateInput}
+              style={[
+                styles.dateInput,
+                errors.startDate && { borderColor: "red", borderWidth: 2 },
+              ]}
               onPress={() => setShowStartPicker(true)}
             >
               <Text style={{ color: startDate ? colors.text : colors.muted }}>
@@ -151,7 +214,10 @@ export default function TripFormScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.dateLabel}>{t("tripForm.endDate")}</Text>
             <Pressable
-              style={styles.dateInput}
+              style={[
+                styles.dateInput,
+                errors.endDate && { borderColor: "red", borderWidth: 2 },
+              ]}
               onPress={() => setShowEndPicker(true)}
             >
               <Text style={{ color: endDate ? colors.text : colors.muted }}>
@@ -180,6 +246,46 @@ export default function TripFormScreen() {
           onChangeText={setDescription}
         />
       </ScrollView>
+      {/* Меню выбора обложки */}
+      {isCoverMenuOpen && (
+        <Pressable
+          style={styles.menuOverlay}
+          onPress={() => setIsCoverMenuOpen(false)}
+        >
+          <Pressable style={styles.menuSheet} onPress={() => {}}>
+            <Pressable
+              style={styles.menuItem}
+              onPress={() => {
+                setIsCoverMenuOpen(false);
+                pickFromPhone();
+              }}
+            >
+              <Text style={styles.menuItemText}>
+                {t("tripForm.coverFromPhone")}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={styles.menuItem}
+              onPress={() => {
+                setIsCoverMenuOpen(false);
+                console.log("Выбрать из приложения");
+              }}
+            >
+              <Text style={styles.menuItemText}>
+                {t("tripForm.coverFromApp")}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={[styles.menuItem, styles.menuCancel]}
+              onPress={() => setIsCoverMenuOpen(false)}
+            >
+              <Text style={styles.menuItemText}>{t("tripForm.cancel")}</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      )}
     </View>
   );
 }

@@ -56,13 +56,24 @@ export const PhotoRepository = {
     }));
   },
 
-  getAll: (): FeedItem[] => {
+  getAll: (
+    sort: "dateDesc" | "dateAsc" | "location" = "dateDesc",
+    filter: "all" | "noTrip" = "all",
+  ): FeedItem[] => {
+    let orderBy = "created_at DESC";
+    if (sort === "dateAsc") orderBy = "created_at ASC";
+    if (sort === "location") orderBy = "location_name ASC";
+
+    let whereClause = "deleted_at IS NULL";
+    if (filter === "noTrip") whereClause += " AND trip_id IS NULL";
+
     const rows = db.getAllSync<any>(
       `SELECT id, file_path, caption, location_name, created_at 
        FROM photos 
-       WHERE deleted_at IS NULL 
-       ORDER BY created_at DESC`,
+       WHERE ${whereClause} 
+       ORDER BY ${orderBy}`,
     );
+
     return rows.map((row) => ({
       id: row.id,
       type: "photo",
@@ -88,5 +99,19 @@ export const PhotoRepository = {
       tripId: row.trip_id,
       // ... остальные поля
     };
+  },
+  //delete photo by id (soft delete)
+  softDelete: (id: string) => {
+    const now = new Date().toISOString();
+    db.runSync(`UPDATE photos SET deleted_at = ? WHERE id = ?`, [now, id]);
+  },
+  // Привязать фото к поездке
+  assignToTrip: (photoId: string, tripId: string) => {
+    const now = new Date().toISOString();
+    db.runSync(`UPDATE photos SET trip_id = ?, updated_at = ? WHERE id = ?`, [
+      tripId,
+      now,
+      photoId,
+    ]);
   },
 };

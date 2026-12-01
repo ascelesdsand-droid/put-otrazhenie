@@ -4,33 +4,31 @@
  * шапку и нижнюю панель навигации.
  */
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter, useFocusEffect } from "expo-router";
-import { useState,useCallback } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BurgerMenu } from "../src/components/BurgerMenu";
 import { TripCard } from "../src/components/TripCard";
 import { t } from "../src/i18n";
+import { TripRepository } from "../src/repositories/TripRepository";
 import { colors } from "../src/styles/colors";
 import { homeStyles as styles } from "../src/styles/home";
 import { Trip } from "../src/types";
-import { TripRepository } from "../src/repositories/TripRepository";
-
-
 
 export default function HomeScreen() {
-  const [trips, setTrips] = useState<Trip[]>([]); 
+  const [trips, setTrips] = useState<Trip[]>([]);
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [menuTripId, setMenuTripId] = useState<string | null>(null);
   const [isBurgerOpen, setIsBurgerOpen] = useState(false);
 
-    useFocusEffect(
+  useFocusEffect(
     useCallback(() => {
       const loadedTrips = TripRepository.getAll();
       console.log("Загружено поездок из БД:", loadedTrips.length);
       setTrips(loadedTrips);
-    }, [])
+    }, []),
   );
 
   return (
@@ -120,8 +118,10 @@ export default function HomeScreen() {
             <Pressable
               style={styles.menuItem}
               onPress={() => {
-                console.log("delete", menuTripId);
+                TripRepository.softDelete(menuTripId);
                 setMenuTripId(null);
+                // Обновляем список сразу после удаления
+                setTrips(TripRepository.getAll());
               }}
             >
               <Text style={[styles.menuItemText, styles.menuDanger]}>

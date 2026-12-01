@@ -11,7 +11,10 @@ import { Trip } from "../types";
 export const TripRepository = {
   // 1. Создать новую поездку/ pick - возьми из типа tripтолько указанные поля,осталбно не нужно(остальные вычисляются автоматичсеки TripRepository.create )
   create: (
-    trip: Pick<Trip, "title" | "startDate" | "endDate" | "description">,
+    trip: Pick<
+      Trip,
+      "title" | "startDate" | "endDate" | "description" | "coverUri"
+    >,
   ) => {
     const id = Crypto.randomUUID();
     const now = new Date().toISOString();
@@ -25,7 +28,7 @@ export const TripRepository = {
 
     db.runSync(
       `INSERT INTO trips (id, user_id, title, description, start_date, end_date, status, created_at, updated_at) 
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         userId,
@@ -34,6 +37,7 @@ export const TripRepository = {
         trip.startDate,
         trip.endDate,
         status,
+        trip.coverUri || null,
         now,
         now,
       ],
@@ -45,10 +49,10 @@ export const TripRepository = {
   // 2. Получить все активные (не удаленные) поездки
   getAll: (): Trip[] => {
     const rows = db.getAllSync<any>(
-      `SELECT id, title, start_date, end_date, status 
+      `SELECT id, title, start_date, end_date, status, description, cover_photo_id
        FROM trips 
        WHERE deleted_at IS NULL 
-       ORDER BY start_date DESC`,
+       ORDER BY created_at DESC`,
     );
 
     // преобразование данных бд в формат trip
@@ -59,6 +63,7 @@ export const TripRepository = {
       endDate: row.end_date,
       status: row.status,
       description: row.description || undefined,
+      coverUri: row.cover_photo_id || undefined,
     }));
   },
 
@@ -74,12 +79,13 @@ export const TripRepository = {
     // В реальном проекте здесь нужно динамически собирать SQL-запрос,
     // но для MVP обновим основные поля
     db.runSync(
-      `UPDATE trips SET title = ?, description = ?, start_date = ?, end_date = ?, updated_at = ? WHERE id = ?`,
+      `UPDATE trips SET title = ?, description = ?, start_date = ?, end_date = ?, cover_photo_id = ?, updated_at = ? WHERE id = ?`,
       [
         data.title ?? null,
         data.description ?? null,
         data.startDate ?? null,
         data.endDate ?? null,
+        data.coverUri ?? null,
         now,
         id,
       ],
@@ -88,7 +94,7 @@ export const TripRepository = {
 
   getById: (id: string): Trip | null => {
     const row = db.getFirstSync<any>(
-      `SELECT id, title, start_date, end_date, status, description 
+      `SELECT id, title, start_date, end_date, status, description, cover_photo_id
        FROM trips 
        WHERE id = ? AND deleted_at IS NULL`,
       [id],
@@ -103,6 +109,7 @@ export const TripRepository = {
       endDate: row.end_date,
       status: row.status,
       description: row.description || undefined,
+      coverUri: row.cover_photo_id || undefined,
     };
   },
 };
