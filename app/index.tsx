@@ -6,7 +6,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { FlatList, Pressable, Text, View } from "react-native";
+import { FlatList, Pressable, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BurgerMenu } from "../src/components/BurgerMenu";
 import { TripCard } from "../src/components/TripCard";
@@ -22,6 +22,11 @@ export default function HomeScreen() {
   const router = useRouter();
   const [menuTripId, setMenuTripId] = useState<string | null>(null);
   const [isBurgerOpen, setIsBurgerOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const filteredTrips = trips.filter((trip) =>
+    trip.title.toLowerCase().includes(searchQuery.toLowerCase()),
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -41,24 +46,68 @@ export default function HomeScreen() {
 
         <Text style={styles.headerTitle}>{t("home.title")}</Text>
 
-        <Pressable onPress={() => console.log("search")}>
+        <Pressable onPress={() => setIsSearchOpen(!isSearchOpen)}>
           <Ionicons name="search" size={22} color={colors.text} />
         </Pressable>
       </View>
+
+      {/* Поле поиска с подложкой для закрытия */}
+      {isSearchOpen && (
+        <>
+          {/* Невидимая подложка на весь экран */}
+          <Pressable
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              zIndex: 1,
+            }}
+            onPress={() => {
+              setIsSearchOpen(false);
+              setSearchQuery(""); // Очищаем поиск при закрытии
+            }}
+          />
+
+          {/* Само поле поиска */}
+          <View style={{ paddingHorizontal: 16, paddingBottom: 10, zIndex: 2 }}>
+            <TextInput
+              style={{
+                backgroundColor: colors.card,
+                borderRadius: 10,
+                padding: 10,
+                fontSize: 16,
+                color: colors.text,
+                borderWidth: 1,
+                borderColor: colors.border,
+              }}
+              placeholder={t("home.searchPlaceholder")}
+              placeholderTextColor={colors.muted}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              autoFocus
+            />
+          </View>
+        </>
+      )}
 
       {/* Список поездок */}
       {trips.length === 0 ? (
         <View style={styles.empty}>
           <Text style={styles.emptyIcon}>🧳</Text>
-          <Text style={styles.emptyTitle}>{t("home.empty.title")}</Text>
-          <Pressable style={styles.emptyBtn}>
+          <Text style={styles.emptyTitle}>{t("home.emptyTitle")}</Text>
+          <Pressable
+            style={styles.emptyBtn}
+            onPress={() => router.push("/trip-form")}
+          >
             <Text style={styles.emptyBtnText}>{t("home.emptyButton")}</Text>
           </Pressable>
         </View>
       ) : (
         <FlatList
           style={{ flex: 1 }}
-          data={trips}
+          data={filteredTrips}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={true}
@@ -132,8 +181,8 @@ export default function HomeScreen() {
             <Pressable
               style={styles.menuItem}
               onPress={() => {
-                console.log("share", menuTripId);
                 setMenuTripId(null);
+                router.push(`/export?tripId=${menuTripId}`);
               }}
             >
               <Text style={styles.menuItemText}>{t("home.menuShare")}</Text>

@@ -94,4 +94,21 @@ export const profileStyles = StyleSheet.create({
     borderColor: colors.border,
     marginBottom: 10,
   },
+    passwordSection: {
+    width: "100%",
+    marginTop: 20,
+  },
+  passwordBtn: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: "center",
+  },
+  passwordBtnText: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: "600",
+  },
 });

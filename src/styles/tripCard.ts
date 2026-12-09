@@ -48,4 +48,10 @@ export const tripCardStyles = StyleSheet.create({
     fontSize: 13,
     color: colors.muted,
   },
+  description: {
+    fontSize: 12,
+    color: colors.muted,
+    marginTop: 4,
+    fontStyle: "italic",
+  },
 });

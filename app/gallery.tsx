@@ -107,12 +107,26 @@ export default function GalleryScreen() {
       )}
 
       {/* Меню сортировки */}
+      {/* Меню сортировки */}
       {isSortMenuOpen && (
         <Pressable
           style={styles.menuOverlay}
           onPress={() => setIsSortMenuOpen(false)}
         >
           <Pressable style={styles.menuSheet} onPress={() => {}}>
+            {/* Заголовок сортировки */}
+            <Text
+              style={{
+                textAlign: "center",
+                padding: 10,
+                fontSize: 14,
+                fontWeight: "bold",
+                color: colors.muted,
+              }}
+            >
+              {t("gallery.sortTitle")}
+            </Text>
+
             <Pressable
               style={styles.menuItem}
               onPress={() => {
@@ -146,15 +160,23 @@ export default function GalleryScreen() {
                 {t("gallery.sortByLocation")}
               </Text>
             </Pressable>
-            <Pressable
-              style={styles.menuItem}
-              onPress={() => {
-                setFilter("noTrip");
-                setIsSortMenuOpen(false);
+
+            {/* Заголовок фильтра */}
+            <Text
+              style={{
+                textAlign: "center",
+                padding: 10,
+                fontSize: 14,
+                fontWeight: "bold",
+                color: colors.muted,
+                marginTop: 10,
+                borderTopWidth: 1,
+                borderTopColor: colors.border,
               }}
             >
-              <Text style={styles.menuItemText}>{t("gallery.sortNoTrip")}</Text>
-            </Pressable>
+              {t("gallery.filterTitle")}
+            </Text>
+
             <Pressable
               style={styles.menuItem}
               onPress={() => {
@@ -164,6 +186,17 @@ export default function GalleryScreen() {
             >
               <Text style={styles.menuItemText}>{t("gallery.sortAll")}</Text>
             </Pressable>
+            <Pressable
+              style={styles.menuItem}
+              onPress={() => {
+                setFilter("noTrip");
+                setIsSortMenuOpen(false);
+              }}
+            >
+              <Text style={styles.menuItemText}>{t("gallery.sortNoTrip")}</Text>
+            </Pressable>
+
+            {/* Кнопка отмены */}
             <Pressable
               style={[styles.menuItem, styles.menuCancel]}
               onPress={() => setIsSortMenuOpen(false)}

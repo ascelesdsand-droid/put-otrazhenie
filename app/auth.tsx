@@ -4,23 +4,26 @@
  */
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, Pressable, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, Switch, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAuth } from "../src/contexts/AuthContext";
 import { t } from "../src/i18n";
+import { AuthService } from "../src/services/AuthService";
 import { authStyles as styles } from "../src/styles/auth";
-import { Colors } from "../src/styles/colors";
+import { colors, Colors } from "../src/styles/colors";
 
 export default function AuthScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { login } = useAuth();
 
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [name, setName] = useState("");
-  
-  // Состояние для ошибок
+  const [rememberMe, setRememberMe] = useState(false);
+
   const [errors, setErrors] = useState<{
     email?: boolean;
     password?: boolean;
@@ -32,20 +35,17 @@ export default function AuthScreen() {
     const newErrors: any = {};
     let isValid = true;
 
-    // 1. Проверка почты (простая)
     if (!email.trim() || !email.includes("@")) {
       newErrors.email = true;
       isValid = false;
     }
 
-    // 2. Проверка пароля (минимум 8 символов)
     if (!password || password.length < 8) {
       newErrors.password = true;
       isValid = false;
       Alert.alert(t("tripForm.errorTitle"), t("auth.errorPasswordLength"));
     }
 
-    // 3. Проверка имени и повтора пароля (только для регистрации)
     if (!isLogin) {
       if (!name.trim()) {
         newErrors.name = true;
@@ -62,13 +62,27 @@ export default function AuthScreen() {
     return isValid;
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!validate()) return;
 
-    // TODO: Здесь будет вызов AuthService (логин или регистрация)
-    console.log(isLogin ? "Вход" : "Регистрация", { email, password, name });
-    
-    router.replace("/");
+    try {
+      let user;
+      if (isLogin) {
+        user = AuthService.login(email, password);
+      } else {
+        user = AuthService.register(email, password, name);
+      }
+
+      login(user);
+
+      if (rememberMe) {
+        await AuthService.saveSession(user.id);
+      }
+
+      router.replace("/");
+    } catch (error: any) {
+      Alert.alert("Ошибка", error.message);
+    }
   };
 
   return (
@@ -78,21 +92,19 @@ export default function AuthScreen() {
       </Text>
 
       {!isLogin && (
-        <>
-          <TextInput
-            style={[styles.input, errors.name && styles.inputError]}
-            placeholder={t("auth.nameLabelStar")}
-            placeholderTextColor="#999"
-            value={name}
-            onChangeText={setName}
-          />
-        </>
+        <TextInput
+          style={[styles.input, errors.name && styles.inputError]}
+          placeholder={t("auth.nameLabelStar")}
+          placeholderTextColor={Colors.light.placeholder}
+          value={name}
+          onChangeText={setName}
+        />
       )}
 
       <TextInput
         style={[styles.input, errors.email && styles.inputError]}
         placeholder={t("auth.emailLabelStar")}
-        placeholderTextColor="#999"
+        placeholderTextColor={Colors.light.placeholder}
         value={email}
         onChangeText={setEmail}
         keyboardType="email-address"
@@ -118,6 +130,18 @@ export default function AuthScreen() {
           secureTextEntry
         />
       )}
+      <View
+        style={{ flexDirection: "row", alignItems: "center", marginBottom: 20 }}
+      >
+        <Switch
+          value={rememberMe}
+          onValueChange={setRememberMe}
+          trackColor={{ false: "#767577", true: colors.accent }}
+        />
+        <Text style={{ marginLeft: 10, color: colors.text }}>
+          {t("auth.rememberMe")}
+        </Text>
+      </View>
 
       <Pressable style={styles.button} onPress={handleSubmit}>
         <Text style={styles.buttonText}>
@@ -125,7 +149,13 @@ export default function AuthScreen() {
         </Text>
       </Pressable>
 
-      <Pressable style={styles.switchBtn} onPress={() => { setIsLogin(!isLogin); setErrors({}); }}>
+      <Pressable
+        style={styles.switchBtn}
+        onPress={() => {
+          setIsLogin(!isLogin);
+          setErrors({});
+        }}
+      >
         <Text style={styles.switchText}>
           {isLogin ? t("auth.switchToRegister") : t("auth.switchToLogin")}
         </Text>

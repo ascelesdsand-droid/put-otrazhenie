@@ -8,7 +8,11 @@
     "scheme": "putnew",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Приложению нужен доступ к фото, чтобы добавлять их в поездки.",
+        "NSPhotoLibraryAddUsageDescription": "Приложению нужен доступ, чтобы сохранять фото поездок."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -31,6 +35,14 @@
           "backgroundColor": "#208AEF",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Приложению нужен доступ к фото для добавления их в поездки.",
+          "savePhotosPermission": "Приложению нужен доступ для сохранения фото.",
+          "granularPermissions": ["photo"]
         }
       ],
       "@react-native-community/datetimepicker",

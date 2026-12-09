@@ -19,6 +19,8 @@ export type FeedItem =
       caption?: string;
       date: string;
       location?: string;
+      latitude?: number;
+      longitude?: number;
     }
   | {
       id: string;

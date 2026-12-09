@@ -5,10 +5,10 @@
  * Долгое нажатие открывает меню действий.
  */
 import { Image, Pressable, Text, View } from "react-native";
+import { t } from "../i18n";
 import { colors } from "../styles/colors";
 import { tripCardStyles as styles } from "../styles/tripCard";
 import { Trip } from "../types";
-import { t } from "../i18n";
 
 type Props = {
   trip: Trip;
@@ -16,18 +16,18 @@ type Props = {
   onLongPress: () => void;
 };
 
-const statusColor = {
-  planned: colors.planned,
-  active: colors.active,
-  completed: colors.completed,
-};
-
 export function TripCard({ trip, onPress, onLongPress }: Props) {
+  const getStatusColor = () => {
+    const today = new Date().toISOString().split("T")[0];
+    if (trip.endDate < today) return colors.completed; // Красный (завершена)
+    if (trip.startDate <= today && trip.endDate >= today) return colors.active; // Зеленый (активна)
+    return colors.planned; // Желтый (запланирована)
+  };
   return (
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
-      style={[styles.card, { borderColor: statusColor[trip.status] }]}
+      style={[styles.card, { borderColor: getStatusColor() }]}
     >
       <View style={styles.coverWrap}>
         {trip.coverUri ? (
@@ -46,6 +46,11 @@ export function TripCard({ trip, onPress, onLongPress }: Props) {
         <Text style={styles.dates}>
           {formatDate(trip.startDate)} – {formatDate(trip.endDate)}
         </Text>
+                {trip.description ? (
+          <Text style={styles.description} numberOfLines={1}>
+            {trip.description}
+          </Text>
+        ) : null}
       </View>
     </Pressable>
   );

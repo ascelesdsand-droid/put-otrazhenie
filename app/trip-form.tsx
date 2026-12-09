@@ -18,13 +18,18 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../src/i18n";
 import { TripRepository } from "../src/repositories/TripRepository";
+import { NotificationService } from "../src/services/NotificationService";
 import { colors } from "../src/styles/colors";
 import { tripFormStyles as styles } from "../src/styles/tripForm";
+
+import { PhotoRepository } from "../src/repositories/PhotoRepository";
 
 export default function TripFormScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id?: string }>();
+  const [appPhotos, setAppPhotos] = useState<any[]>([]);
+  const [isAppGalleryOpen, setIsAppGalleryOpen] = useState(false);
 
   // Если есть id — значит  существующую поездку
   const isEditMode = !!id;
@@ -42,6 +47,12 @@ export default function TripFormScreen() {
   }>({});
   const [isCoverMenuOpen, setIsCoverMenuOpen] = useState(false);
   const [coverUri, setCoverUri] = useState<string | null>(null);
+
+  const loadAppPhotos = () => {
+    const photos = PhotoRepository.getAll(); // Берем все фото пользователя
+    setAppPhotos(photos);
+    setIsAppGalleryOpen(true);
+  };
 
   useEffect(() => {
     if (isEditMode && id) {
@@ -85,17 +96,17 @@ export default function TripFormScreen() {
     // 4. Если есть ошибки — показываем их и НЕ сохраняем
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
-      // Показываем системное сообщение (можно заменить на красивый Alert)
       if (newErrors.dateRange) {
         Alert.alert(t("tripForm.errorTitle"), t("tripForm.errorDateRange"));
       } else {
         Alert.alert(t("tripForm.errorTitle"), t("tripForm.errorRequired"));
       }
-      return; // Выходим, чтобы не было ошибки SQL
+      return;
     }
 
     // 5. Если всё ок — сохраняем
-    setErrors({}); // Очищаем ошибки
+    setErrors({});
+
     if (isEditMode && id) {
       TripRepository.update(id, {
         title,
@@ -105,12 +116,24 @@ export default function TripFormScreen() {
         coverUri: coverUri || undefined,
       });
     } else {
-      TripRepository.create({
+      // Создаем поездку и сохраняем результат в переменную
+      const newTrip = TripRepository.create({
         title,
         description,
         startDate,
         endDate,
         coverUri: coverUri || undefined,
+      });
+
+      // Планируем уведомление для новой поездки
+      NotificationService.requestPermission().then((granted) => {
+        if (granted) {
+          NotificationService.scheduleTripReminder(
+            newTrip.id,
+            title,
+            startDate,
+          );
+        }
       });
     }
 
@@ -269,7 +292,7 @@ export default function TripFormScreen() {
               style={styles.menuItem}
               onPress={() => {
                 setIsCoverMenuOpen(false);
-                console.log("Выбрать из приложения");
+                loadAppPhotos();
               }}
             >
               <Text style={styles.menuItemText}>
@@ -280,6 +303,59 @@ export default function TripFormScreen() {
             <Pressable
               style={[styles.menuItem, styles.menuCancel]}
               onPress={() => setIsCoverMenuOpen(false)}
+            >
+              <Text style={styles.menuItemText}>{t("tripForm.cancel")}</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      )}
+      {/* Галерея приложения (выбор обложки) */}
+      {isAppGalleryOpen && (
+        <Pressable
+          style={styles.menuOverlay}
+          onPress={() => setIsAppGalleryOpen(false)}
+        >
+          <Pressable
+            style={[styles.menuSheet, { maxHeight: "80%" }]}
+            onPress={() => {}}
+          >
+            <Text
+              style={{
+                textAlign: "center",
+                padding: 10,
+                fontSize: 18,
+                fontWeight: "bold",
+                color: colors.text,
+              }}
+            >
+              {t("tripForm.coverFromApp")}
+            </Text>
+
+            <ScrollView>
+              <View
+                style={{ flexDirection: "row", flexWrap: "wrap", padding: 10 }}
+              >
+                {appPhotos.map((photo) => (
+                  <Pressable
+                    key={photo.id}
+                    style={{ width: "33%", aspectRatio: 1, padding: 2 }}
+                    onPress={() => {
+                      setCoverUri(photo.uri);
+                      setIsAppGalleryOpen(false);
+                    }}
+                  >
+                    <Image
+                      source={{ uri: photo.uri }}
+                      style={{ width: "100%", height: "100%", borderRadius: 8 }}
+                    />
+                  </Pressable>
+                ))}
+              </View>
+            </ScrollView>
+
+            <Pressable
+              style={[styles.menuItem, styles.menuCancel]}
+              onPress={() => setIsAppGalleryOpen(false)}
             >
               <Text style={styles.menuItemText}>{t("tripForm.cancel")}</Text>
             </Pressable>

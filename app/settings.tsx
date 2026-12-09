@@ -1,5 +1,7 @@
-//экран-заглушка НАСТРОЙКИ
-
+/**
+ * settings.tsx
+ * Экран настроек (список).
+ */
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { Pressable, Text, View } from "react-native";
@@ -20,8 +22,82 @@ export default function SettingsScreen() {
         </Pressable>
         <Text style={styles.title}>{t("settings.title")}</Text>
       </View>
-      <View style={styles.centerContent}>
-        <Text style={styles.text}>Здесь будут настройки</Text>
+
+      <View style={{ padding: 16 }}>
+        {/* Доступы */}
+        <Pressable
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            paddingVertical: 16,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.border,
+          }}
+          onPress={() => router.push("/access")}
+        >
+          <Ionicons name="lock-closed-outline" size={24} color={colors.text} />
+          <View style={{ flex: 1, marginLeft: 16 }}>
+            <Text style={{ fontSize: 16, color: colors.text }}>
+              {t("settings.access")}
+            </Text>
+            <Text style={{ fontSize: 12, color: colors.muted }}>
+              {t("settings.accessDesc")}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+        </Pressable>
+
+        {/* Уведомления (заглушка) */}
+        <Pressable
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            paddingVertical: 16,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.border,
+          }}
+          onPress={() => router.push("/notifications")}
+        >
+          <Ionicons
+            name="notifications-outline"
+            size={24}
+            color={colors.text}
+          />
+          <View style={{ flex: 1, marginLeft: 16 }}>
+            <Text style={{ fontSize: 16, color: colors.text }}>
+              {t("settings.notifications")}
+            </Text>
+            <Text style={{ fontSize: 12, color: colors.muted }}>
+              {t("settings.notificationsDesc")}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+        </Pressable>
+
+        {/* Тема (заглушка) */}
+        <Pressable
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            paddingVertical: 16,
+          }}
+          onPress={() => router.push("/theme")}
+        >
+          <Ionicons
+            name="color-palette-outline"
+            size={24}
+            color={colors.text}
+          />
+          <View style={{ flex: 1, marginLeft: 16 }}>
+            <Text style={{ fontSize: 16, color: colors.text }}>
+              {t("settings.theme")}
+            </Text>
+            <Text style={{ fontSize: 12, color: colors.muted }}>
+              {t("settings.themeDesc")}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+        </Pressable>
       </View>
     </View>
   );

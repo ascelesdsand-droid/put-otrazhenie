@@ -5,7 +5,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -18,6 +18,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../src/i18n";
 import { PhotoRepository } from "../src/repositories/PhotoRepository";
+import { LocationService } from "../src/services/LocationService";
 import { cameraStyles as styles } from "../src/styles/camera";
 import { colors } from "../src/styles/colors";
 
@@ -30,7 +31,43 @@ export default function CameraScreen() {
   const { tripId } = useLocalSearchParams<{ tripId?: string }>();
   const [caption, setCaption] = useState("");
   const [isCaptionOpen, setIsCaptionOpen] = useState(false);
+  const [geoStatus, setGeoStatus] = useState<"granted" | "denied" | "off">(
+    "off",
+  );
+  const [isTakingPicture, setIsTakingPicture] = useState(false);
 
+  useEffect(() => {
+    const checkGeo = async () => {
+      try {
+        // 1. Службы геолокации включены?
+        const servicesEnabled = await LocationService.isServicesEnabled();
+        if (!servicesEnabled) {
+          setGeoStatus("off");
+          return;
+        }
+
+        // 2. Пробуем получить координаты (внутри запросит разрешение, если нужно)
+        const result = await LocationService.getCurrentLocation();
+
+        if ("error" in result) {
+          if (result.error === "off") {
+            setGeoStatus("off");
+          } else {
+            setGeoStatus("denied");
+          }
+        } else if ("latitude" in result) {
+          setGeoStatus("granted");
+        } else {
+          setGeoStatus("denied");
+        }
+      } catch (e) {
+        console.log("Ошибка проверки гео:", e);
+        setGeoStatus("denied");
+      }
+    };
+
+    checkGeo();
+  }, []);
   // Если разрешение еще не получено
   if (!permission) {
     return <View style={styles.container} />;
@@ -68,7 +105,16 @@ export default function CameraScreen() {
 
   // Функция съемки
   const takePicture = async () => {
-    if (!cameraRef.current) return;
+    // Обнов статус GPS перед съемкой
+    // const servicesEnabled = await LocationService.isServicesEnabled();
+    // if (!servicesEnabled) {
+    //   setGeoStatus("off");
+    // } else {
+    //   setGeoStatus("granted"); // Или проверять разрешение, если нужно
+    // } Не работает TODO
+
+    if (!cameraRef.current || isTakingPicture) return;
+    setIsTakingPicture(true);
 
     try {
       const photo = await cameraRef.current.takePictureAsync();
@@ -81,18 +127,43 @@ export default function CameraScreen() {
         await FileSystem.copyAsync({ from: photo.uri, to: newPath });
         console.log("Файл скопирован:", newPath);
 
+        const location = await LocationService.getCurrentLocation();
+
+        let locationName: string | undefined = undefined;
+        let lat: number | undefined = undefined;
+        let lon: number | undefined = undefined;
+
+        if (
+          location &&
+          "latitude" in location &&
+          "longitude" in location &&
+          typeof location.latitude === "number" &&
+          typeof location.longitude === "number"
+        ) {
+          lat = location.latitude;
+          lon = location.longitude;
+
+          locationName = await LocationService.getAddressFromCoords(lat, lon);
+        }
+
         PhotoRepository.create({
-          tripId: tripId || null, // ← может быть null
+          tripId: tripId || null,
           filePath: newPath,
           caption: caption || undefined,
+          latitude: lat,
+          longitude: lon,
+          location: locationName,
         });
         setCaption(""); // Очищаем подпись для следующего фото
         setIsCaptionOpen(false); // Закрываем поле подписи
 
         console.log("Сохранено в БД!");
+        console.log("Сохраняю фото с tripId:", tripId);
       }
     } catch (error) {
       console.error("ОШИБКА ПРИ СОХРАНЕНИИ ФОТО:", error);
+    } finally {
+      setIsTakingPicture(false);
     }
   };
 
@@ -101,29 +172,74 @@ export default function CameraScreen() {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
-        allowsEditing: true,
+        allowsEditing: false, //  false, чтобы не срезать EXIF
         quality: 1,
+        exif: true, // запрос EXIF
       });
 
       if (result.canceled || !result.assets?.[0]?.uri) return;
 
-      const selectedUri = result.assets[0].uri;
+      const asset = result.assets[0];
+      const selectedUri = asset.uri;
       console.log("Фото из галереи:", selectedUri);
 
       // Копируем во внутреннее хранилище приложения
       const fileName = `photo_${Date.now()}.jpg`;
       const newPath = FileSystem.documentDirectory + fileName;
-
       await FileSystem.copyAsync({ from: selectedUri, to: newPath });
       console.log("Файл из галереи скопирован:", newPath);
+
+      // ОБРАБОТКА EXIF
+      let latitude = undefined;
+      let longitude = undefined;
+      let locationName = undefined;
+      let takenAt = new Date().toISOString(); // По умолчанию — сейчас
+
+      if (asset.exif) {
+        console.log("EXIF данные:", asset.exif);
+
+        // Координаты
+        if (asset.exif.GPSLatitude && asset.exif.GPSLongitude) {
+          latitude = asset.exif.GPSLatitude;
+          longitude = asset.exif.GPSLongitude;
+          if (
+            asset.exif.GPSLatitude &&
+            asset.exif.GPSLongitude &&
+            asset.exif.GPSLatitude !== 0 &&
+            asset.exif.GPSLongitude !== 0
+          ) {
+            latitude = asset.exif.GPSLatitude;
+            longitude = asset.exif.GPSLongitude;
+            const addr = await LocationService.getAddressFromCoords(
+              latitude,
+              longitude,
+            );
+            if (addr !== "Неизвестное место") locationName = addr;
+          }
+        }
+
+        // Дата съемки
+        if (asset.exif.DateTimeOriginal) {
+          const parts = asset.exif.DateTimeOriginal.split(" ");
+          if (parts.length === 2) {
+            const dateStr = parts[0].replace(/:/g, "-");
+            takenAt = `${dateStr}T${parts[1]}.000Z`;
+          }
+        }
+      }
+      console.log("Передаю в create tripId:", tripId);
 
       PhotoRepository.create({
         tripId: tripId || null,
         filePath: newPath,
         caption: caption || undefined,
+        latitude: latitude,
+        longitude: longitude,
+        location: locationName,
+        takenAt: takenAt,
       });
 
-      console.log("Фото из галереи сохранено в БД!");
+      console.log("Фото из галереи сохранено с EXIF!");
       router.back();
     } catch (error) {
       console.error("ОШИБКА ПРИ ВЫБОРЕ ФОТО:", error);
@@ -142,7 +258,11 @@ export default function CameraScreen() {
       <View style={StyleSheet.absoluteFill}>
         {/*строка геолокации */}
         <View style={styles.geoStatusContainer}>
-          <Text style={styles.geoStatusText}>{t("camera.geoOn")}</Text>
+          <Text style={styles.geoStatusText}>
+            {geoStatus === "granted" && t("camera.geoOn")}
+            {geoStatus === "off" && t("camera.geoOff")}
+            {geoStatus === "denied" && t("camera.geoDenied")}
+          </Text>
         </View>
 
         {/* верхняя панель */}
@@ -157,7 +277,7 @@ export default function CameraScreen() {
             <Ionicons name="camera-reverse" size={28} color="#FFF" />
           </Pressable>
         </View>
-        {/* 3. Кнопка "+ Подпись" или поле ввода */}
+
         {/* 3. Кнопка "+ Подпись" или поле ввода */}
         {isCaptionOpen ? (
           <View
@@ -235,7 +355,11 @@ export default function CameraScreen() {
             <Ionicons name="images" size={32} color="#FFF" />
           </Pressable>
 
-          <Pressable style={styles.captureButton} onPress={takePicture}>
+          <Pressable
+            style={styles.captureButton}
+            onPress={takePicture}
+            disabled={isTakingPicture} // Блокируем кнопку, если идет съемка
+          >
             <View style={styles.captureInner} />
           </Pressable>
 
