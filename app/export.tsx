@@ -20,11 +20,13 @@ export default function ExportScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { tripId } = useLocalSearchParams<{ tripId?: string }>();
-  
+
   const [trip, setTrip] = useState<any>(null);
   const [notes, setNotes] = useState<any[]>([]);
   const [photos, setPhotos] = useState<any[]>([]);
   const [isExporting, setIsExporting] = useState(false);
+  const [includePhotos, setIncludePhotos] = useState(true);
+  const [includeNotes, setIncludeNotes] = useState(true);
 
   // Загружаем данные
   useEffect(() => {
@@ -38,14 +40,25 @@ export default function ExportScreen() {
 
   const handleExport = async () => {
     if (!trip) return;
+
+    // Проверяем: есть ли выбранные материалы и есть ли они вообще
+    const hasPhotos = includePhotos && photos.length > 0;
+    const hasNotes = includeNotes && notes.length > 0;
+
+    if (!hasPhotos && !hasNotes) {
+      Alert.alert(t("tripForm.errorTitle"), t("export.errorNoMaterials"));
+      return;
+    }
+
     setIsExporting(true);
     try {
       await PdfExportService.generateAndShare(
         trip.title,
         `${formatLocalDate(trip.startDate)} – ${formatLocalDate(trip.endDate)}`,
         trip.description || "",
-        notes,
-        photos
+        trip.coverUri,
+        hasNotes ? notes : [],
+        hasPhotos ? photos : [],
       );
     } catch (error) {
       Alert.alert(t("tripForm.errorTitle"), t("export.errorGenerate"));
@@ -81,26 +94,56 @@ export default function ExportScreen() {
         </View>
 
         {trip && (
-          <Text style={{ fontSize: 18, fontWeight: "bold", marginBottom: 10, color: colors.text }}>
+          <Text
+            style={{
+              fontSize: 18,
+              fontWeight: "bold",
+              marginBottom: 10,
+              color: colors.text,
+            }}
+          >
             {trip.title}
           </Text>
         )}
 
         <Text style={styles.sectionTitle}>{t("export.include")}</Text>
 
-        <View style={styles.checkboxRow}>
-          <Ionicons name="checkbox" size={24} color={colors.accent} />
-          <Text style={styles.checkboxText}>{t("export.includePhotos")} ({photos.length})</Text>
-        </View>
+        <Pressable
+          style={styles.checkboxRow}
+          onPress={() => setIncludePhotos(!includePhotos)}
+        >
+          <Ionicons
+            name={includePhotos ? "checkbox" : "square-outline"}
+            size={24}
+            color={colors.accent}
+          />
+          <Text style={styles.checkboxText}>
+            {t("export.includePhotos")} ({photos.length})
+          </Text>
+        </Pressable>
 
-        <View style={styles.checkboxRow}>
-          <Ionicons name="checkbox" size={24} color={colors.accent} />
-          <Text style={styles.checkboxText}>{t("export.includeNotes")} ({notes.length})</Text>
-        </View>
+        <Pressable
+          style={styles.checkboxRow}
+          onPress={() => setIncludeNotes(!includeNotes)}
+        >
+          <Ionicons
+            name={includeNotes ? "checkbox" : "square-outline"}
+            size={24}
+            color={colors.accent}
+          />
+          <Text style={styles.checkboxText}>
+            {t("export.includeNotes")} ({notes.length})
+          </Text>
+        </Pressable>
       </View>
 
       {/* Нижние кнопки */}
-      <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+      <View
+        style={[
+          styles.bottomBar,
+          { paddingBottom: Math.max(insets.bottom, 16) },
+        ]}
+      >
         <Pressable
           style={styles.btnSecondary}
           onPress={handleExport}

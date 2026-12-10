@@ -21,7 +21,14 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.READ_MEDIA_IMAGES"
+      ],
+      "package": "com.ascelesdsand.putnew"
     },
     "web": {
       "output": "server",
@@ -42,16 +49,30 @@
         {
           "photosPermission": "Приложению нужен доступ к фото для добавления их в поездки.",
           "savePhotosPermission": "Приложению нужен доступ для сохранения фото.",
-          "granularPermissions": ["photo"]
+          "granularPermissions": [
+            "photo"
+          ]
         }
       ],
       "@react-native-community/datetimepicker",
       "expo-sharing",
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-image",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "5b1a60b4-0f3d-4642-8f68-0d98eb3580cb"
+      }
     }
   }
 }

@@ -9,7 +9,10 @@ import { Trip } from "../types";
 export const TripRepository = {
   // 1. Создать новую поездку
   create: (
-    trip: Pick<Trip, "title" | "startDate" | "endDate" | "description" | "coverUri">,
+    trip: Pick<
+      Trip,
+      "title" | "startDate" | "endDate" | "description" | "coverUri"
+    >,
   ) => {
     const id = Crypto.randomUUID();
     const now = new Date().toISOString();
@@ -138,5 +141,31 @@ export const TripRepository = {
       description: row.description || undefined,
       coverUri: row.cover_photo_id || undefined,
     };
+  },
+  // Проверить, пересекаются ли даты с существующими поездками
+  checkDateOverlap: (
+    startDate: string,
+    endDate: string,
+    excludeId?: string,
+  ): boolean => {
+    const userId = AuthService.getCurrentUserId();
+
+    let query = `
+      SELECT id FROM trips 
+      WHERE user_id = ? 
+        AND deleted_at IS NULL 
+        AND start_date <= ? 
+        AND end_date >= ?
+    `;
+    const params: any[] = [userId, endDate, startDate];
+
+    // Если редактируем — исключаем текущую поездку из проверки
+    if (excludeId) {
+      query += ` AND id != ?`;
+      params.push(excludeId);
+    }
+
+    const result = db.getFirstSync<any>(query, params);
+    return !!result; // true, если есть пересечение
   },
 };

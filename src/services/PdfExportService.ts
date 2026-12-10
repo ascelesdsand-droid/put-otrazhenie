@@ -34,6 +34,7 @@ export const PdfExportService = {
     tripTitle: string,
     tripDates: string,
     description: string,
+    coverUri: string | undefined,
     notes: any[],
     photos: any[],
   ) => {
@@ -76,12 +77,17 @@ export const PdfExportService = {
                 margin-bottom: 20px;
                 font-style: italic;
               }
+              .cover { margin-bottom: 20px; text-align: center; }
+              .cover img { width: 100%; max-height: 300px; object-fit: contain; border-radius: 8px; }
             </style>
           </head>
           <body>
-            <h1>${tripTitle}</h1>
                         <h1>${tripTitle}</h1>
             <div class="meta">${tripDates}</div>
+            
+            <!-- Обложка -->
+            ${coverUri ? `<div class="cover"><img src="${await getCompressedBase64(coverUri)}" /></div>` : ""}
+            
             ${description ? `<p class="description">${description}</p>` : ""}
             <div class="meta">${tripDates}</div>
       `;

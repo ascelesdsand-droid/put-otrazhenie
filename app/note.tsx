@@ -4,7 +4,7 @@ import { LocationService } from "@/services/LocationService";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { t } from "../src/i18n";
 import { NoteRepository } from "../src/repositories/NoteRepository";
@@ -75,7 +75,13 @@ export default function NoteScreen() {
       const lat = parseFloat(match[1]);
       const lon = parseFloat(match[3]);
 
-      // Если это координаты — превращаем в адрес
+      // ПРОВЕРКА ДИАПАЗОНА
+      if (lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+        Alert.alert(t("tripForm.errorTitle"), t("note.errorInvalidCoords"));
+        return; // Не закрываем поле, чтобы пользователь исправил
+      }
+
+      // Если всё ок — превращаем в адрес
       const address = await LocationService.getAddressFromCoords(lat, lon);
       setLocation(address);
     }

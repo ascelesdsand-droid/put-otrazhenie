@@ -92,12 +92,25 @@ export default function TripFormScreen() {
     if (startDate && endDate && new Date(startDate) > new Date(endDate)) {
       newErrors.dateRange = true;
     }
+    // Проверяем пересечение с другими поездками
+    if (startDate && endDate) {
+      const hasOverlap = TripRepository.checkDateOverlap(
+        startDate,
+        endDate,
+        isEditMode ? id : undefined,
+      );
+      if (hasOverlap) {
+        newErrors.dateOverlap = true; // Новое поле для ошибки
+      }
+    }
 
     // 4. Если есть ошибки — показываем их и НЕ сохраняем
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
       if (newErrors.dateRange) {
         Alert.alert(t("tripForm.errorTitle"), t("tripForm.errorDateRange"));
+      } else if (newErrors.dateOverlap) {
+        Alert.alert(t("tripForm.errorTitle"), t("tripForm.errorDateOverlap"));
       } else {
         Alert.alert(t("tripForm.errorTitle"), t("tripForm.errorRequired"));
       }

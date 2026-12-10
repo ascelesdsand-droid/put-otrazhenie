@@ -124,6 +124,7 @@ export const ru = {
     sharePdf: "Поделиться",
     include: "Что включить в PDF?",
     errorGenerate: "Не удалось создать PDF",
+    errorNoMaterials: "Выберите хотя бы один материал (фото или заметки)",
   },
   note: {
     titleNew: "Новая заметка",
@@ -137,6 +138,8 @@ export const ru = {
     more: "Еще",
     collapse: "Свернуть",
     titleEdit: "Редактировать",
+    errorInvalidCoords:
+      "Некорректные координаты (широта от -90 до 90, долгота от -180 до 180)",
   },
   tripForm: {
     titleNew: "Новая поездка",
@@ -158,6 +161,8 @@ export const ru = {
     coverFromPhone: "Из галереи телефона",
     coverFromApp: "Из галереи приложения",
     addCover: "Добавить обложку",
+    errorOverlap: "На эти даты уже есть поездка",
+    errorDateOverlap: "На эти даты уже есть поездка",
   },
   gallery: {
     title: "Галерея",
